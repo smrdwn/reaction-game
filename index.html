@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Reaction Timer — State-Driven Demo (Three.js)</title>
 
+    <!-- Favicon (place favicon.png in the project root) -->
+    <link rel="icon" href="favicon.png" type="image/png" />
+
     <!-- Fonts (safe to ignore if offline) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,8 +45,7 @@
         margin: 0;
         background: radial-gradient(1200px 900px at 25% 15%, rgba(56, 189, 248, 0.14), transparent 55%),
           radial-gradient(900px 700px at 75% 25%, rgba(34, 197, 94, 0.11), transparent 60%),
-          radial-gradient(1100px 900px at 50% 100%, rgba(239, 68, 68, 0.12), transparent 55%),
-          var(--bg);
+          radial-gradient(1100px 900px at 50% 100%, rgba(239, 68, 68, 0.12), transparent 55%), var(--bg);
         color: var(--text-primary);
         font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
           "Segoe UI Emoji";
@@ -122,12 +124,18 @@
         display: grid;
         gap: 16px;
         grid-template-columns: 1.25fr 0.75fr;
+        align-items: start;
       }
 
       @media (max-width: 900px) {
         .grid {
           grid-template-columns: 1fr;
         }
+      }
+
+      .leftCol {
+        display: grid;
+        gap: 12px;
       }
 
       .stage {
@@ -286,6 +294,12 @@
         letter-spacing: -0.01em;
       }
 
+      .sidebar p {
+        margin: 10px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
       .sidebar ul {
         margin: 12px 0 0;
         padding-left: 18px;
@@ -319,6 +333,37 @@
         border-top: 1px solid rgba(30, 41, 59, 0.7);
         color: rgba(148, 163, 184, 0.85);
         font-size: 12px;
+      }
+
+      /* ---- Stats panel (below game) ---- */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+
+      @media (max-width: 600px) {
+        .stats {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .statCard {
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: rgba(2, 6, 23, 0.72);
+        box-shadow: var(--shadow);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .statValue {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
       }
 
       /* State-driven accents */
@@ -398,56 +443,78 @@
         </header>
 
         <section class="grid">
-          <div class="stage" aria-label="Game stage">
-            <div class="canvasWrap" aria-hidden="true">
-              <canvas id="scene"></canvas>
+          <div class="leftCol" aria-label="Game area">
+            <div class="stage" aria-label="Game stage">
+              <div class="canvasWrap" aria-hidden="true">
+                <canvas id="scene"></canvas>
+              </div>
+
+              <div id="fallback" class="fallback" role="alert">
+                <h2 style="margin: 0; font-size: 16px">3D preview unavailable</h2>
+                <p>
+                  Your browser/device couldn't initialize WebGL. The game still works, but without 3D visuals. Try updating
+                  your browser or enabling hardware acceleration.
+                </p>
+              </div>
+
+              <div class="overlay">
+                <button id="playArea" class="cardButton stateIdle" type="button" aria-describedby="instructions">
+                  <span class="srOnly" id="instructions">Click, tap, Space, or Enter to interact. The game will guide you.</span>
+
+                  <div class="statusRow" aria-live="polite">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span id="stateLabel" class="label">IDLE</span>
+                  </div>
+
+                  <p id="headline" class="big">Tap to start</p>
+                  <p id="hint" class="sub">Then wait for the <strong>GO</strong> signal.</p>
+
+                  <div id="readout" class="ms" style="display: none">0 ms</div>
+
+                  <div id="actions" class="actions" style="display: none">
+                    <button id="replay" class="btn btnPrimary" type="button">Replay</button>
+                    <button id="reset" class="btn" type="button">Reset</button>
+                  </div>
+                </button>
+              </div>
             </div>
 
-            <div id="fallback" class="fallback" role="alert">
-              <h2 style="margin: 0; font-size: 16px">3D preview unavailable</h2>
-              <p>
-                Your browser/device couldn't initialize WebGL. The game still works, but without 3D visuals.
-                Try updating your browser or enabling hardware acceleration.
-              </p>
-            </div>
-
-            <div class="overlay">
-              <button id="playArea" class="cardButton stateIdle" type="button" aria-describedby="instructions">
-                <span class="srOnly" id="instructions">Click, tap, Space, or Enter to interact. The game will guide you.</span>
-
-                <div class="statusRow" aria-live="polite">
-                  <span class="dot" aria-hidden="true"></span>
-                  <span id="stateLabel" class="label">IDLE</span>
-                </div>
-
-                <p id="headline" class="big">Tap to start</p>
-                <p id="hint" class="sub">Then wait for the <strong>GO</strong> signal.</p>
-
-                <div id="readout" class="ms" style="display: none">0 ms</div>
-
-                <div id="actions" class="actions" style="display: none">
-                  <button id="replay" class="btn btnPrimary" type="button">Replay</button>
-                  <button id="reset" class="btn" type="button">Reset</button>
-                </div>
-              </button>
-            </div>
+            <!-- Stats Panel (below the game) -->
+            <section class="stats" aria-label="Session statistics">
+              <div class="statCard">
+                <span class="label">Attempts</span>
+                <strong id="statAttempts" class="statValue">0</strong>
+              </div>
+              <div class="statCard">
+                <span class="label">Best Time</span>
+                <strong id="statBest" class="statValue">—</strong>
+              </div>
+              <div class="statCard">
+                <span class="label">Average Time</span>
+                <strong id="statAverage" class="statValue">—</strong>
+              </div>
+            </section>
           </div>
 
           <aside class="sidebar" aria-label="How it works">
             <h2>How it works</h2>
             <ul>
-              <li><strong>Explicit states:</strong> <span class="kbd">idle</span> → <span class="kbd">waiting</span> → <span class="kbd">active</span> → <span class="kbd">result</span> (or <span class="kbd">error</span>).</li>
+              <li>
+                <strong>Explicit states:</strong> <span class="kbd">idle</span> → <span class="kbd">waiting</span> →
+                <span class="kbd">active</span> → <span class="kbd">result</span> (or <span class="kbd">error</span>).
+              </li>
               <li><strong>Valid transitions only:</strong> inputs that don’t make sense for the current state are ignored.</li>
-              <li><strong>Accurate timing:</strong> reaction time is measured with <span class="kbd">performance.now()</span> (milliseconds, high-resolution).</li>
+              <li>
+                <strong>Accurate timing:</strong> reaction time is measured with <span class="kbd">performance.now()</span>
+                (milliseconds, high-resolution).
+              </li>
               <li><strong>Random delay:</strong> each round waits a hidden random delay (2–5 seconds) before showing <strong>GO</strong>.</li>
               <li><strong>Early input handling:</strong> clicking/pressing during <span class="kbd">waiting</span> triggers <strong>Too soon!</strong> and cleanly resets.</li>
               <li><strong>Inputs:</strong> click/tap the card, or press <span class="kbd">Space</span> / <span class="kbd">Enter</span> — behavior is consistent across states.</li>
               <li><strong>3D mapping:</strong> Three.js colors/motion reflect state (red=wait, green=go, orange=error, blue=result, neutral=idle).</li>
               <li><strong>Reset behavior:</strong> all timers are cleared between rounds; only the first valid input stops the clock.</li>
             </ul>
-            <p class="footerNote">
-              Tip: Keep your cursor/finger over the card. The signal is unpredictable by design.
-            </p>
+            <p class="footerNote">Tip: Keep your cursor/finger over the card. The signal is unpredictable by design.</p>
           </aside>
         </section>
       </main>
@@ -456,23 +523,10 @@
     <script type="module">
       import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
 
-      /**
-       * Reaction Timer — state-driven game
-       * - Timing with performance.now()
-       * - Clean transitions
-       * - Three.js scene reflects state without heavy effects
-       */
-
-      // ---------------------------
-      // Utilities
-      // ---------------------------
       const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
       const rand = (min, max) => Math.random() * (max - min) + min;
       const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
-      // ---------------------------
-      // DOM
-      // ---------------------------
       const els = {
         playArea: document.getElementById("playArea"),
         stateLabel: document.getElementById("stateLabel"),
@@ -484,11 +538,11 @@
         reset: document.getElementById("reset"),
         canvas: document.getElementById("scene"),
         fallback: document.getElementById("fallback"),
+        statAttempts: document.getElementById("statAttempts"),
+        statBest: document.getElementById("statBest"),
+        statAverage: document.getElementById("statAverage"),
       };
 
-      // ---------------------------
-      // Game State
-      // ---------------------------
       const State = Object.freeze({
         idle: "idle",
         waiting: "waiting",
@@ -513,6 +567,8 @@
         lastReactionMs: null,
         bestReactionMs: null,
         timeoutId: null,
+        attempts: 0,
+        totalTime: 0,
       };
 
       function canTransition(from, to) {
@@ -530,33 +586,23 @@
         if (next === game.state) return;
         if (!canTransition(game.state, next)) return;
 
-        // State exit cleanup
         if (game.state === State.waiting || game.state === State.active) {
           clearTimers();
         }
 
         game.state = next;
-
-        // Apply payload
         if (typeof payload.lastReactionMs === "number") game.lastReactionMs = payload.lastReactionMs;
         if (typeof payload.bestReactionMs === "number") game.bestReactionMs = payload.bestReactionMs;
 
         syncUI();
         syncSceneToState(next);
 
-        // State entry effects
-        if (next === State.waiting) {
-          scheduleGoSignal();
-        }
+        if (next === State.waiting) scheduleGoSignal();
       }
 
-      // ---------------------------
-      // Timing + Logic
-      // ---------------------------
       function scheduleGoSignal() {
         clearTimers();
         game.roundDelayMs = Math.round(rand(2000, 5000));
-
         game.timeoutId = setTimeout(() => {
           if (game.state !== State.waiting) return;
           game.tStart = performance.now();
@@ -583,6 +629,10 @@
         const ms = Math.max(0, Math.round(game.tEnd - game.tStart));
 
         const best = game.bestReactionMs == null ? ms : Math.min(game.bestReactionMs, ms);
+        game.bestReactionMs = best;
+        game.attempts += 1;
+        game.totalTime += ms;
+
         setState(State.result, { lastReactionMs: ms, bestReactionMs: best });
       }
 
@@ -599,8 +649,6 @@
           case State.active:
             registerHit();
             break;
-          default:
-            break;
         }
       }
 
@@ -609,12 +657,12 @@
         game.lastReactionMs = null;
         game.tStart = 0;
         game.tEnd = 0;
+        game.attempts = 0;
+        game.totalTime = 0;
+        game.bestReactionMs = null;
         setState(State.idle);
       }
 
-      // ---------------------------
-      // UI Sync
-      // ---------------------------
       function setCardClass(state) {
         els.playArea.classList.remove("stateIdle", "stateWaiting", "stateActive", "stateError", "stateResult");
         const map = {
@@ -625,6 +673,13 @@
           [State.result]: "stateResult",
         };
         els.playArea.classList.add(map[state] || "stateIdle");
+      }
+
+      function syncStats() {
+        const avg = game.attempts > 0 ? Math.round(game.totalTime / game.attempts) : null;
+        els.statAttempts.textContent = String(game.attempts);
+        els.statBest.textContent = game.bestReactionMs != null ? `${game.bestReactionMs} ms` : "—";
+        els.statAverage.textContent = avg != null ? `${avg} ms` : "—";
       }
 
       function syncUI() {
@@ -658,18 +713,15 @@
 
         if (s === State.result) {
           els.headline.textContent = "Reaction";
-          els.hint.innerHTML =
-            game.bestReactionMs == null ? "" : `Best: <span class="label">${game.bestReactionMs} ms</span>`;
-
+          els.hint.innerHTML = game.bestReactionMs == null ? "" : `Best: <span class="label">${game.bestReactionMs} ms</span>`;
           els.readout.textContent = `${game.lastReactionMs ?? 0} ms`;
           els.readout.style.display = "block";
           els.actions.style.display = "flex";
         }
+
+        syncStats();
       }
 
-      // ---------------------------
-      // Input wiring
-      // ---------------------------
       els.playArea.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         handlePrimaryInput();
@@ -770,7 +822,6 @@
           meshC.position.set(0, -0.1, -0.9);
 
           group.add(meshA, meshB, meshC);
-
           group.rotation.x = -0.15;
 
           threeOk = true;
@@ -840,8 +891,6 @@
             visuals.shakeTarget = 0.0;
             visuals.shimmerTarget = prefersReducedMotion ? 0.0 : 1.0;
             break;
-          default:
-            break;
         }
       }
 
@@ -889,10 +938,8 @@
           const r = visuals.speed;
           meshA.rotation.y += r * dt;
           meshA.rotation.x += r * 0.7 * dt;
-
           meshB.rotation.x += r * 0.9 * dt;
           meshB.rotation.z += r * 0.55 * dt;
-
           meshC.rotation.y -= r * 0.75 * dt;
           meshC.rotation.x += r * 0.5 * dt;
 
@@ -913,17 +960,12 @@
         animate();
       }
 
-      // ---------------------------
-      // Lifecycle
-      // ---------------------------
       initThree();
       syncUI();
       syncSceneToState(State.idle);
       startRenderLoop();
 
-      window.addEventListener("resize", () => {
-        resizeThree();
-      });
+      window.addEventListener("resize", resizeThree);
 
       window.addEventListener("pagehide", () => {
         clearTimers();
