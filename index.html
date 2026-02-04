@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reaction Timer — State-Driven Demo (Three.js)</title>
+
+    <!-- Fonts (safe to ignore if offline) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --bg: #0f172a;
+        --surface: #020617;
+        --border: #1e293b;
+        --text-primary: #f8fafc;
+        --text-muted: #94a3b8;
+        --state-wait: #ef4444;
+        --state-ready: #22c55e;
+        --state-error: #f97316;
+        --state-info: #38bdf8;
+
+        --radius: 18px;
+        --shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        background: radial-gradient(1200px 900px at 25% 15%, rgba(56, 189, 248, 0.14), transparent 55%),
+          radial-gradient(900px 700px at 75% 25%, rgba(34, 197, 94, 0.11), transparent 60%),
+          radial-gradient(1100px 900px at 50% 100%, rgba(239, 68, 68, 0.12), transparent 55%),
+          var(--bg);
+        color: var(--text-primary);
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+          "Segoe UI Emoji";
+        line-height: 1.4;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      .wrap {
+        min-height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 18px;
+      }
+
+      .app {
+        width: min(980px, 100%);
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 0 4px;
+      }
+
+      .title {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(22px, 2.2vw, 28px);
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(2, 6, 23, 0.65);
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+
+      .chip strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 1.25fr 0.75fr;
+      }
+
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stage {
+        position: relative;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: linear-gradient(180deg, rgba(2, 6, 23, 0.9), rgba(2, 6, 23, 0.72));
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        min-height: 420px;
+      }
+
+      .canvasWrap {
+        position: absolute;
+        inset: 0;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .overlay {
+        position: relative;
+        z-index: 2;
+        height: 100%;
+        display: grid;
+        place-items: center;
+        padding: 18px;
+      }
+
+      .cardButton {
+        width: min(680px, 100%);
+        border-radius: calc(var(--radius) + 6px);
+        border: 1px solid rgba(30, 41, 59, 0.9);
+        background: rgba(2, 6, 23, 0.55);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 10px 35px rgba(0, 0, 0, 0.35);
+        padding: clamp(18px, 2.5vw, 28px);
+        text-align: center;
+        cursor: pointer;
+        user-select: none;
+        touch-action: manipulation;
+        transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+        outline: none;
+      }
+
+      .cardButton:active {
+        transform: scale(0.985);
+      }
+
+      .cardButton:focus-visible {
+        border-color: rgba(56, 189, 248, 0.9);
+        box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), 0 10px 35px rgba(0, 0, 0, 0.35);
+      }
+
+      .statusRow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--text-muted);
+        box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.12);
+        transition: background 180ms ease, box-shadow 180ms ease;
+      }
+
+      .label {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+        font-size: 12px;
+        color: var(--text-muted);
+        letter-spacing: 0.02em;
+      }
+
+      .big {
+        margin: 0;
+        font-size: clamp(26px, 3.2vw, 38px);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+
+      .sub {
+        margin: 10px 0 0;
+        color: var(--text-muted);
+        font-size: 14px;
+      }
+
+      .ms {
+        margin-top: 14px;
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+        font-size: clamp(32px, 4vw, 52px);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .actions {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        border: 1px solid var(--border);
+        background: rgba(2, 6, 23, 0.55);
+        color: var(--text-primary);
+        padding: 10px 12px;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+      }
+
+      .btn:hover {
+        border-color: rgba(148, 163, 184, 0.65);
+        background: rgba(2, 6, 23, 0.72);
+      }
+
+      .btn:active {
+        transform: scale(0.985);
+      }
+
+      .btnPrimary {
+        border-color: rgba(56, 189, 248, 0.45);
+        background: rgba(56, 189, 248, 0.12);
+      }
+
+      .btnPrimary:hover {
+        border-color: rgba(56, 189, 248, 0.75);
+        background: rgba(56, 189, 248, 0.16);
+      }
+
+      .sidebar {
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: rgba(2, 6, 23, 0.72);
+        box-shadow: var(--shadow);
+        padding: 16px;
+      }
+
+      .sidebar h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+      }
+
+      .sidebar ul {
+        margin: 12px 0 0;
+        padding-left: 18px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .sidebar li {
+        margin: 8px 0;
+      }
+
+      .kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        padding: 2px 7px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: rgba(15, 23, 42, 0.7);
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+        font-size: 12px;
+        color: var(--text-primary);
+        line-height: 1.6;
+      }
+
+      .footerNote {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(30, 41, 59, 0.7);
+        color: rgba(148, 163, 184, 0.85);
+        font-size: 12px;
+      }
+
+      /* State-driven accents */
+      .stateIdle .dot {
+        background: rgba(148, 163, 184, 0.9);
+        box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.14);
+      }
+
+      .stateWaiting .dot {
+        background: var(--state-wait);
+        box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18);
+      }
+
+      .stateActive .dot {
+        background: var(--state-ready);
+        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2);
+      }
+
+      .stateError .dot {
+        background: var(--state-error);
+        box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.2);
+      }
+
+      .stateResult .dot {
+        background: rgba(56, 189, 248, 0.95);
+        box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18);
+      }
+
+      .srOnly {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .fallback {
+        display: none;
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        padding: 18px;
+        background: rgba(2, 6, 23, 0.88);
+        color: var(--text-primary);
+      }
+
+      .fallback p {
+        margin: 8px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="wrap">
+      <main class="app" aria-label="Reaction Timer demo">
+        <header>
+          <div class="title">
+            <h1>Reaction Timer</h1>
+            <p class="subtitle">A state-driven interaction demo with high-resolution timing + Three.js feedback.</p>
+          </div>
+          <div class="meta" aria-label="Meta stats">
+            <div class="chip" title="High-resolution clock">
+              <span class="label">Clock</span>
+              <strong>performance.now()</strong>
+            </div>
+            <div class="chip" title="Input options">
+              <span class="label">Input</span>
+              <strong>Click / Space / Enter</strong>
+            </div>
+          </div>
+        </header>
+
+        <section class="grid">
+          <div class="stage" aria-label="Game stage">
+            <div class="canvasWrap" aria-hidden="true">
+              <canvas id="scene"></canvas>
+            </div>
+
+            <div id="fallback" class="fallback" role="alert">
+              <h2 style="margin: 0; font-size: 16px">3D preview unavailable</h2>
+              <p>
+                Your browser/device couldn't initialize WebGL. The game still works, but without 3D visuals.
+                Try updating your browser or enabling hardware acceleration.
+              </p>
+            </div>
+
+            <div class="overlay">
+              <button id="playArea" class="cardButton stateIdle" type="button" aria-describedby="instructions">
+                <span class="srOnly" id="instructions">Click, tap, Space, or Enter to interact. The game will guide you.</span>
+
+                <div class="statusRow" aria-live="polite">
+                  <span class="dot" aria-hidden="true"></span>
+                  <span id="stateLabel" class="label">IDLE</span>
+                </div>
+
+                <p id="headline" class="big">Tap to start</p>
+                <p id="hint" class="sub">Then wait for the <strong>GO</strong> signal.</p>
+
+                <div id="readout" class="ms" style="display: none">0 ms</div>
+
+                <div id="actions" class="actions" style="display: none">
+                  <button id="replay" class="btn btnPrimary" type="button">Replay</button>
+                  <button id="reset" class="btn" type="button">Reset</button>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <aside class="sidebar" aria-label="How it works">
+            <h2>How it works</h2>
+            <ul>
+              <li><strong>Explicit states:</strong> <span class="kbd">idle</span> → <span class="kbd">waiting</span> → <span class="kbd">active</span> → <span class="kbd">result</span> (or <span class="kbd">error</span>).</li>
+              <li><strong>Valid transitions only:</strong> inputs that don’t make sense for the current state are ignored.</li>
+              <li><strong>Accurate timing:</strong> reaction time is measured with <span class="kbd">performance.now()</span> (milliseconds, high-resolution).</li>
+              <li><strong>Random delay:</strong> each round waits a hidden random delay (2–5 seconds) before showing <strong>GO</strong>.</li>
+              <li><strong>Early input handling:</strong> clicking/pressing during <span class="kbd">waiting</span> triggers <strong>Too soon!</strong> and cleanly resets.</li>
+              <li><strong>Inputs:</strong> click/tap the card, or press <span class="kbd">Space</span> / <span class="kbd">Enter</span> — behavior is consistent across states.</li>
+              <li><strong>3D mapping:</strong> Three.js colors/motion reflect state (red=wait, green=go, orange=error, blue=result, neutral=idle).</li>
+              <li><strong>Reset behavior:</strong> all timers are cleared between rounds; only the first valid input stops the clock.</li>
+            </ul>
+            <p class="footerNote">
+              Tip: Keep your cursor/finger over the card. The signal is unpredictable by design.
+            </p>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script type="module">
+      import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+      /**
+       * Reaction Timer — state-driven game
+       * - Timing with performance.now()
+       * - Clean transitions
+       * - Three.js scene reflects state without heavy effects
+       */
+
+      // ---------------------------
+      // Utilities
+      // ---------------------------
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const rand = (min, max) => Math.random() * (max - min) + min;
+      const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+
+      // ---------------------------
+      // DOM
+      // ---------------------------
+      const els = {
+        playArea: document.getElementById("playArea"),
+        stateLabel: document.getElementById("stateLabel"),
+        headline: document.getElementById("headline"),
+        hint: document.getElementById("hint"),
+        readout: document.getElementById("readout"),
+        actions: document.getElementById("actions"),
+        replay: document.getElementById("replay"),
+        reset: document.getElementById("reset"),
+        canvas: document.getElementById("scene"),
+        fallback: document.getElementById("fallback"),
+      };
+
+      // ---------------------------
+      // Game State
+      // ---------------------------
+      const State = Object.freeze({
+        idle: "idle",
+        waiting: "waiting",
+        active: "active",
+        result: "result",
+        error: "error",
+      });
+
+      const allowedTransitions = new Map([
+        [State.idle, new Set([State.waiting])],
+        [State.waiting, new Set([State.active, State.error])],
+        [State.active, new Set([State.result])],
+        [State.error, new Set([State.waiting, State.idle])],
+        [State.result, new Set([State.waiting, State.idle])],
+      ]);
+
+      const game = {
+        state: State.idle,
+        roundDelayMs: 0,
+        tStart: 0,
+        tEnd: 0,
+        lastReactionMs: null,
+        bestReactionMs: null,
+        timeoutId: null,
+      };
+
+      function canTransition(from, to) {
+        return allowedTransitions.get(from)?.has(to) ?? false;
+      }
+
+      function clearTimers() {
+        if (game.timeoutId) {
+          clearTimeout(game.timeoutId);
+          game.timeoutId = null;
+        }
+      }
+
+      function setState(next, payload = {}) {
+        if (next === game.state) return;
+        if (!canTransition(game.state, next)) return;
+
+        // State exit cleanup
+        if (game.state === State.waiting || game.state === State.active) {
+          clearTimers();
+        }
+
+        game.state = next;
+
+        // Apply payload
+        if (typeof payload.lastReactionMs === "number") game.lastReactionMs = payload.lastReactionMs;
+        if (typeof payload.bestReactionMs === "number") game.bestReactionMs = payload.bestReactionMs;
+
+        syncUI();
+        syncSceneToState(next);
+
+        // State entry effects
+        if (next === State.waiting) {
+          scheduleGoSignal();
+        }
+      }
+
+      // ---------------------------
+      // Timing + Logic
+      // ---------------------------
+      function scheduleGoSignal() {
+        clearTimers();
+        game.roundDelayMs = Math.round(rand(2000, 5000));
+
+        game.timeoutId = setTimeout(() => {
+          if (game.state !== State.waiting) return;
+          game.tStart = performance.now();
+          setState(State.active);
+        }, game.roundDelayMs);
+      }
+
+      function startRound() {
+        if (![State.idle, State.result, State.error].includes(game.state)) return;
+        game.lastReactionMs = null;
+        game.tStart = 0;
+        game.tEnd = 0;
+        setState(State.waiting);
+      }
+
+      function registerEarly() {
+        if (game.state !== State.waiting) return;
+        setState(State.error);
+      }
+
+      function registerHit() {
+        if (game.state !== State.active) return;
+        game.tEnd = performance.now();
+        const ms = Math.max(0, Math.round(game.tEnd - game.tStart));
+
+        const best = game.bestReactionMs == null ? ms : Math.min(game.bestReactionMs, ms);
+        setState(State.result, { lastReactionMs: ms, bestReactionMs: best });
+      }
+
+      function handlePrimaryInput() {
+        switch (game.state) {
+          case State.idle:
+          case State.result:
+          case State.error:
+            startRound();
+            break;
+          case State.waiting:
+            registerEarly();
+            break;
+          case State.active:
+            registerHit();
+            break;
+          default:
+            break;
+        }
+      }
+
+      function hardReset() {
+        clearTimers();
+        game.lastReactionMs = null;
+        game.tStart = 0;
+        game.tEnd = 0;
+        setState(State.idle);
+      }
+
+      // ---------------------------
+      // UI Sync
+      // ---------------------------
+      function setCardClass(state) {
+        els.playArea.classList.remove("stateIdle", "stateWaiting", "stateActive", "stateError", "stateResult");
+        const map = {
+          [State.idle]: "stateIdle",
+          [State.waiting]: "stateWaiting",
+          [State.active]: "stateActive",
+          [State.error]: "stateError",
+          [State.result]: "stateResult",
+        };
+        els.playArea.classList.add(map[state] || "stateIdle");
+      }
+
+      function syncUI() {
+        const s = game.state;
+        setCardClass(s);
+        els.stateLabel.textContent = s.toUpperCase();
+
+        els.readout.style.display = "none";
+        els.actions.style.display = "none";
+
+        if (s === State.idle) {
+          els.headline.textContent = "Tap to start";
+          els.hint.innerHTML = "Then wait for the <strong>GO</strong> signal.";
+        }
+
+        if (s === State.waiting) {
+          els.headline.textContent = "Wait…";
+          els.hint.textContent = "Don’t click yet. The signal is coming at a random time.";
+        }
+
+        if (s === State.active) {
+          els.headline.textContent = "GO!";
+          els.hint.textContent = "Click / tap, or press Space / Enter — now.";
+        }
+
+        if (s === State.error) {
+          els.headline.textContent = "Too soon!";
+          els.hint.textContent = "Early input detected. Tap to try again.";
+          els.actions.style.display = "flex";
+        }
+
+        if (s === State.result) {
+          els.headline.textContent = "Reaction";
+          els.hint.innerHTML =
+            game.bestReactionMs == null ? "" : `Best: <span class="label">${game.bestReactionMs} ms</span>`;
+
+          els.readout.textContent = `${game.lastReactionMs ?? 0} ms`;
+          els.readout.style.display = "block";
+          els.actions.style.display = "flex";
+        }
+      }
+
+      // ---------------------------
+      // Input wiring
+      // ---------------------------
+      els.playArea.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        handlePrimaryInput();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.code !== "Space" && e.code !== "Enter") return;
+        e.preventDefault();
+        handlePrimaryInput();
+      });
+
+      els.replay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startRound();
+      });
+
+      els.reset.addEventListener("click", (e) => {
+        e.stopPropagation();
+        hardReset();
+      });
+
+      // ---------------------------
+      // Three.js Scene (lightweight)
+      // ---------------------------
+      let threeOk = false;
+      let renderer, scene, camera;
+      let group, meshA, meshB, meshC;
+      let ambient, dir;
+
+      const visuals = {
+        hue: 205 / 360,
+        hueTarget: 205 / 360,
+        emissive: 0.15,
+        emissiveTarget: 0.15,
+        speed: 0.35,
+        speedTarget: 0.35,
+        scale: 1.0,
+        scaleTarget: 1.0,
+        shake: 0.0,
+        shakeTarget: 0.0,
+        shimmer: 0.0,
+        shimmerTarget: 0.0,
+      };
+
+      function supportsWebGL() {
+        try {
+          const c = document.createElement("canvas");
+          return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+        } catch {
+          return false;
+        }
+      }
+
+      function initThree() {
+        if (!supportsWebGL()) {
+          els.fallback.style.display = "block";
+          return;
+        }
+
+        try {
+          renderer = new THREE.WebGLRenderer({
+            canvas: els.canvas,
+            antialias: true,
+            alpha: true,
+            powerPreference: "high-performance",
+          });
+          renderer.setPixelRatio(clamp(window.devicePixelRatio || 1, 1, 2));
+
+          scene = new THREE.Scene();
+
+          camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+          camera.position.set(0, 0.3, 5.6);
+
+          ambient = new THREE.AmbientLight(0xffffff, 0.45);
+          dir = new THREE.DirectionalLight(0xffffff, 1.0);
+          dir.position.set(2.2, 3.2, 4.2);
+
+          scene.add(ambient, dir);
+
+          group = new THREE.Group();
+          scene.add(group);
+
+          const mat = () =>
+            new THREE.MeshStandardMaterial({
+              color: new THREE.Color().setHSL(visuals.hue, 0.85, 0.55),
+              emissive: new THREE.Color().setHSL(visuals.hue, 0.9, 0.18),
+              emissiveIntensity: visuals.emissive,
+              metalness: 0.35,
+              roughness: 0.25,
+            });
+
+          meshA = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 0), mat());
+          meshB = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 18, 90), mat());
+          meshC = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), mat());
+
+          meshA.position.set(-1.25, 0.1, 0);
+          meshB.position.set(1.2, -0.05, 0);
+          meshC.position.set(0, -0.1, -0.9);
+
+          group.add(meshA, meshB, meshC);
+
+          group.rotation.x = -0.15;
+
+          threeOk = true;
+          resizeThree();
+        } catch {
+          threeOk = false;
+          els.fallback.style.display = "block";
+        }
+      }
+
+      function setMaterialHue(h) {
+        if (!threeOk) return;
+        const color = new THREE.Color().setHSL(h, 0.85, 0.55);
+        const emissive = new THREE.Color().setHSL(h, 0.95, 0.2);
+        for (const m of [meshA.material, meshB.material, meshC.material]) {
+          m.color.copy(color);
+          m.emissive.copy(emissive);
+        }
+      }
+
+      function setEmissiveIntensity(v) {
+        if (!threeOk) return;
+        for (const m of [meshA.material, meshB.material, meshC.material]) {
+          m.emissiveIntensity = v;
+        }
+      }
+
+      function syncSceneToState(state) {
+        switch (state) {
+          case State.idle:
+            visuals.hueTarget = 205 / 360;
+            visuals.emissiveTarget = 0.14;
+            visuals.speedTarget = prefersReducedMotion ? 0.0 : 0.32;
+            visuals.scaleTarget = 1.0;
+            visuals.shakeTarget = 0.0;
+            visuals.shimmerTarget = 0.0;
+            break;
+          case State.waiting:
+            visuals.hueTarget = 0 / 360;
+            visuals.emissiveTarget = 0.42;
+            visuals.speedTarget = prefersReducedMotion ? 0.0 : 0.2;
+            visuals.scaleTarget = 0.985;
+            visuals.shakeTarget = 0.0;
+            visuals.shimmerTarget = 0.0;
+            break;
+          case State.active:
+            visuals.hueTarget = 120 / 360;
+            visuals.emissiveTarget = 0.6;
+            visuals.speedTarget = prefersReducedMotion ? 0.0 : 0.85;
+            visuals.scaleTarget = 1.06;
+            visuals.shakeTarget = 0.0;
+            visuals.shimmerTarget = 0.0;
+            break;
+          case State.error:
+            visuals.hueTarget = 28 / 360;
+            visuals.emissiveTarget = 0.62;
+            visuals.speedTarget = prefersReducedMotion ? 0.0 : 0.55;
+            visuals.scaleTarget = 1.02;
+            visuals.shakeTarget = prefersReducedMotion ? 0.0 : 1.0;
+            visuals.shimmerTarget = 0.0;
+            break;
+          case State.result:
+            visuals.hueTarget = 196 / 360;
+            visuals.emissiveTarget = 0.28;
+            visuals.speedTarget = prefersReducedMotion ? 0.0 : 0.28;
+            visuals.scaleTarget = 1.0;
+            visuals.shakeTarget = 0.0;
+            visuals.shimmerTarget = prefersReducedMotion ? 0.0 : 1.0;
+            break;
+          default:
+            break;
+        }
+      }
+
+      function resizeThree() {
+        if (!threeOk) return;
+        const rect = els.canvas.getBoundingClientRect();
+        const w = Math.max(1, Math.floor(rect.width));
+        const h = Math.max(1, Math.floor(rect.height));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+
+      let rafId = 0;
+      let lastFrame = performance.now();
+
+      function animate() {
+        rafId = requestAnimationFrame(animate);
+        const now = performance.now();
+        const dt = clamp((now - lastFrame) / 1000, 0, 0.05);
+        lastFrame = now;
+
+        const ease = (cur, target, k) => cur + (target - cur) * (1 - Math.exp(-k * dt));
+        visuals.hue = ease(visuals.hue, visuals.hueTarget, 10);
+        visuals.emissive = ease(visuals.emissive, visuals.emissiveTarget, 12);
+        visuals.speed = ease(visuals.speed, visuals.speedTarget, 10);
+        visuals.scale = ease(visuals.scale, visuals.scaleTarget, 10);
+        visuals.shake = ease(visuals.shake, visuals.shakeTarget, 16);
+        visuals.shimmer = ease(visuals.shimmer, visuals.shimmerTarget, 6);
+
+        if (threeOk) {
+          setMaterialHue(visuals.hue);
+          setEmissiveIntensity(visuals.emissive);
+
+          const t = now * 0.001;
+          const floatY = prefersReducedMotion ? 0 : Math.sin(t * 0.9) * 0.07;
+
+          const shakeAmt = visuals.shake * 0.04;
+          const shakeX = prefersReducedMotion ? 0 : Math.sin(t * 40) * shakeAmt;
+          const shakeY = prefersReducedMotion ? 0 : Math.cos(t * 44) * shakeAmt;
+
+          group.position.set(shakeX, floatY + shakeY, 0);
+          group.scale.setScalar(visuals.scale);
+
+          const r = visuals.speed;
+          meshA.rotation.y += r * dt;
+          meshA.rotation.x += r * 0.7 * dt;
+
+          meshB.rotation.x += r * 0.9 * dt;
+          meshB.rotation.z += r * 0.55 * dt;
+
+          meshC.rotation.y -= r * 0.75 * dt;
+          meshC.rotation.x += r * 0.5 * dt;
+
+          if (visuals.shimmer > 0.001) {
+            const shimmer = (Math.sin(t * 2.2) * 0.5 + 0.5) * visuals.shimmer;
+            dir.intensity = 0.9 + shimmer * 0.55;
+          } else {
+            dir.intensity = 1.0;
+          }
+
+          renderer.render(scene, camera);
+        }
+      }
+
+      function startRenderLoop() {
+        cancelAnimationFrame(rafId);
+        lastFrame = performance.now();
+        animate();
+      }
+
+      // ---------------------------
+      // Lifecycle
+      // ---------------------------
+      initThree();
+      syncUI();
+      syncSceneToState(State.idle);
+      startRenderLoop();
+
+      window.addEventListener("resize", () => {
+        resizeThree();
+      });
+
+      window.addEventListener("pagehide", () => {
+        clearTimers();
+        cancelAnimationFrame(rafId);
+      });
+    </script>
+  </body>
+</html>
